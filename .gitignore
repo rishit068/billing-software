@@ -1,0 +1,13 @@
+# Python runtime files
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local/generated outputs — retain locally, never publish
+backups/
+data/generated_pdfs/
+
+# OS/editor files
+.DS_Store
+.vscode/
