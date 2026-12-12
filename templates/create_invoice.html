@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+
+{% block title %}Create Invoice — Shree Vishwakarma Industry{% endblock %}
+
+{% block content %}
+<div class="page-title-row">
+  <div>
+    <h1 class="page-title">New Invoice</h1>
+    <p class="page-desc">Create and export an official invoice PDF with single-page auto-fit.</p>
+  </div>
+  <div>
+    <span class="badge badge-receipt" style="font-size: 1rem; padding: 6px 14px;">
+      Receipt No: <strong id="receipt-no-display" style="margin-left: 6px;">Next: {{ next_receipt }}</strong>
+    </span>
+  </div>
+</div>
+
+<form id="invoice-form" onsubmit="event.preventDefault(); submitInvoice();">
+  <!-- Top Details Card -->
+  <div class="card">
+    <div class="invoice-grid">
+      <!-- Left: Issued To -->
+      <div class="form-group" style="margin-bottom: 0;">
+        <label class="form-label" for="issued_to">ISSUED TO (Recipient Details) *</label>
+        <textarea
+          id="issued_to"
+          name="issued_to"
+          class="form-control"
+          placeholder="Recipient Name&#10;Company / Business&#10;Street Address, City"
+          rows="4"
+          required
+        ></textarea>
+      </div>
+
+      <!-- Right: Receipt No & Date -->
+      <div>
+        <div class="form-group">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <label class="form-label" style="margin-bottom: 0;">RECEIPT NUMBER</label>
+            <button
+              type="button"
+              id="btn-edit-receipt"
+              class="btn btn-secondary btn-sm"
+              onclick="toggleReceiptEdit()"
+              title="Customize receipt number for this invoice"
+            >
+              ✏️ Edit
+            </button>
+          </div>
+          <input
+            type="text"
+            id="receipt_no_input"
+            class="form-control"
+            value="{{ next_receipt }}"
+            readonly
+            tabindex="-1"
+            style="background: var(--surface-alt, #f5f5f5); color: var(--text-muted);"
+          />
+          <small id="receipt-hint" style="color: var(--text-muted); font-size: 0.78rem; margin-top: 4px; display: block;">
+            Auto-generated. Click ✏️ Edit to customize for this invoice.
+          </small>
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <label class="form-label" for="invoice_date" style="margin-bottom: 0;">INVOICE DATE *</label>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-today" onclick="setTodayDate()">Today</button>
+          </div>
+          <input
+            type="date"
+            id="invoice_date"
+            name="invoice_date"
+            class="form-control"
+            value="{{ today_date }}"
+            required
+          />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Items Card -->
+  <div class="card">
+    <div class="card-header-clean">
+      <h2 class="card-title">Invoice Items</h2>
+      <span style="font-size: 0.85rem; color: var(--text-muted);">Dynamically fits 1 to 15 items per page</span>
+    </div>
+
+    <!-- Add Item Bar -->
+    <div class="item-add-bar">
+      <div>
+        <label class="form-label" for="product_select">Product / Description *</label>
+        <input
+          type="text"
+          id="product_input"
+          class="form-control"
+          list="products-datalist"
+          placeholder="Type to search or enter custom description..."
+          autocomplete="off"
+        />
+        <datalist id="products-datalist">
+          {% for p in products %}
+          <option value="{{ p.name }}"></option>
+          {% endfor %}
+        </datalist>
+      </div>
+
+      <div>
+        <label class="form-label" for="unit_price_input">Unit Price ({{ currency_symbol }}) *</label>
+        <input
+          type="number"
+          step="0.01"
+          min="0"
+          id="unit_price_input"
+          class="form-control"
+          placeholder="0.00"
+          value=""
+        />
+      </div>
+
+      <div>
+        <label class="form-label" for="quantity_input">Quantity *</label>
+        <input
+          type="number"
+          min="1"
+          step="1"
+          id="quantity_input"
+          class="form-control"
+          placeholder="Qty"
+          value=""
+        />
+      </div>
+
+      <div>
+        <button type="button" class="btn btn-primary" id="btn-add-item" onclick="addItemRow()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add
+        </button>
+      </div>
+    </div>
+
+    <!-- Items Table -->
+    <div class="table-responsive">
+      <table class="table" id="items-table">
+        <thead>
+          <tr>
+            <th style="width: 5%; text-align: center;">#</th>
+            <th style="width: 45%;">Description</th>
+            <th style="width: 17%; text-align: right;">Unit Price</th>
+            <th style="width: 12%; text-align: center;">Qty</th>
+            <th style="width: 14%; text-align: right;">Total</th>
+            <th style="width: 7%; text-align: center;">Action</th>
+          </tr>
+        </thead>
+        <tbody id="items-tbody">
+          <!-- Dynamically populated rows -->
+        </tbody>
+      </table>
+      <div id="no-items-placeholder" style="text-align: center; padding: 2.5rem 1rem; color: var(--text-muted);">
+        No items added yet. Search for a product or enter description, price, and quantity above, then click <strong>Add</strong>.
+      </div>
+    </div>
+
+    <!-- Live Totals Summary -->
+    <div class="totals-summary-box">
+      <div class="total-summary-row">
+        <span>Subtotal:</span>
+        <strong id="subtotal-display">{{ currency_symbol }}0</strong>
+      </div>
+      <div class="total-summary-row" id="courier-total-row" style="display: none;">
+        <span>Courier Charges:</span>
+        <strong id="courier-display">{{ currency_symbol }}0</strong>
+      </div>
+      <div class="total-summary-row grand-total">
+        <span>Total:</span>
+        <strong id="total-display">{{ currency_symbol }}0</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- Courier Charges Card -->
+  <div class="card">
+    <div class="card-header-clean">
+      <h2 class="card-title">Courier Charges</h2>
+    </div>
+    <label style="display: flex; align-items: center; gap: 0.6rem; font-weight: 600; cursor: pointer;">
+      <input type="checkbox" id="include_courier" onchange="toggleCourierFields()" />
+      Include Courier Charges
+    </label>
+    <div id="courier-fields" style="display: none; margin-top: 1rem;">
+      <div class="invoice-grid">
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" for="courier_charge">Courier Amount ({{ currency_symbol }})</label>
+          <input type="number" id="courier_charge" class="form-control" min="0" step="0.01" placeholder="0.00" oninput="updateTotals()" />
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label">Courier Handling</label>
+          <div style="display: flex; gap: 1rem; padding-top: 0.55rem;">
+            <label style="cursor: pointer;"><input type="radio" name="courier_collected" value="true" checked /> Collected from client</label>
+            <label style="cursor: pointer;"><input type="radio" name="courier_collected" value="false" /> Not collected (waived)</label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Actions -->
+  <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1rem;">
+    <button type="button" class="btn btn-secondary" onclick="resetForm()">Clear Form</button>
+    <button type="submit" class="btn btn-primary" id="btn-generate-invoice" style="padding: 12px 28px; font-size: 1.05rem;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+      Generate Invoice
+    </button>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const CURRENCY_SYMBOL = "{{ currency_symbol }}";
+  const TODAY_DATE = "{{ today_date }}";
+</script>
+<script src="/static/js/invoice_form.js?v=courier-1"></script>
+{% endblock %}

@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}Invoice History — Shree Vishwakarma Industry{% endblock %}
+
+{% block content %}
+<div class="page-title-row">
+  <div>
+    <h1 class="page-title">Invoice History</h1>
+    <p class="page-desc">Search, filter, and reprint all past invoices issued by Shree Vishwakarma Industry.</p>
+  </div>
+</div>
+
+<!-- Filters Card -->
+<div class="card" style="padding: 1.25rem 1.75rem;">
+  <form id="filter-form" method="GET" action="/invoices" style="display: grid; grid-template-columns: 1.2fr 1.5fr 1.5fr auto auto; gap: 14px; align-items: flex-end;">
+    <!-- Year Filter -->
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="filter-year">Year</label>
+      <select name="year" id="filter-year" class="form-control">
+        <option value="">All Years</option>
+        {% for yr in years %}
+        <option value="{{ yr }}" {% if selected_year == yr %}selected{% endif %}>{{ yr }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- Start Date -->
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="filter-start">From Date</label>
+      <input
+        type="date"
+        name="start_date"
+        id="filter-start"
+        class="form-control"
+        value="{{ selected_start }}"
+      />
+    </div>
+
+    <!-- End Date -->
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="filter-end">To Date</label>
+      <input
+        type="date"
+        name="end_date"
+        id="filter-end"
+        class="form-control"
+        value="{{ selected_end }}"
+      />
+    </div>
+
+    <!-- Submit Filter -->
+    <div>
+      <button type="submit" class="btn btn-primary" id="btn-apply-filters">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+        Filter
+      </button>
+    </div>
+
+    <!-- Clear Filters -->
+    <div>
+      <a href="/invoices" class="btn btn-secondary" id="btn-clear-filters">
+        Clear
+      </a>
+    </div>
+  </form>
+</div>
+
+<!-- Invoices Table Card -->
+<div class="card">
+  <div class="card-header-clean">
+    <h2 class="card-title">Invoices Found ({{ invoices|length }})</h2>
+    {% if selected_year or selected_start or selected_end %}
+    <span class="badge badge-receipt" style="font-size: 0.85rem;">
+      Filtered Results Active
+    </span>
+    {% endif %}
+  </div>
+
+  <div class="table-responsive">
+    <table class="table" id="invoices-table">
+      <thead>
+        <tr>
+          <th style="width: 15%;">Receipt No.</th>
+          <th style="width: 15%;">Date</th>
+          <th style="width: 40%;">Issued To</th>
+          <th style="width: 15%; text-align: right;">Total</th>
+          <th style="width: 15%; text-align: center;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in invoices %}
+        <tr>
+          <td>
+            <span class="badge badge-receipt">{{ inv.receipt_no }}</span>
+          </td>
+          <td>{{ inv.invoice_date_formatted }}</td>
+          <td title="{{ inv.issued_to_raw }}">
+            <strong>{{ inv.issued_to_short }}</strong>
+          </td>
+          <td style="text-align: right; font-weight: 700; color: var(--dark);">
+            {{ inv.total_formatted }}
+          </td>
+          <td style="text-align: center;">
+            <a
+              href="/api/invoices/{{ inv.id }}/pdf"
+              target="_blank"
+              class="btn btn-secondary btn-sm"
+              title="Open or reprint invoice PDF"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              View PDF
+            </a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2.5rem 1rem;">
+            {% if selected_year or selected_start or selected_end %}
+              No invoices match your selected filters. <a href="/invoices">Reset filters</a> to view all.
+            {% else %}
+              No invoices generated yet. <a href="/create">Create your first invoice</a>.
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

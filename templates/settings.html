@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+
+{% block title %}Backup & Settings — Shree Vishwakarma Industry{% endblock %}
+
+{% block content %}
+<div class="page-title-row">
+  <div>
+    <h1 class="page-title">Local Backup & Settings</h1>
+    <p class="page-desc">100% offline, local system data backups. Your database and all generated PDFs are safely stored on this computer.</p>
+  </div>
+  <div>
+    <button type="button" class="btn btn-primary" id="btn-backup-now" onclick="triggerManualBackup()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      Backup Now
+    </button>
+  </div>
+</div>
+
+<!-- Company Profile Card -->
+<div class="card">
+  <div class="card-header-clean">
+    <h2 class="card-title">Invoice Footer (Company Profile)</h2>
+  </div>
+  <p style="color: var(--text-muted); margin-bottom: 1.25rem; font-size: 0.95rem;">
+    These lines appear at the bottom of every generated invoice. Leave all fields blank to remove the footer entirely — the invoice will automatically use the extra space.
+  </p>
+  <form id="company-profile-form" onsubmit="saveCompanyProfile(event)">
+    <div style="display: flex; flex-direction: column; gap: 1rem; max-width: 540px;">
+      <div>
+        <label for="footer_line_1" style="display:block; font-weight:600; font-size:0.88rem; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted); margin-bottom:5px;">Line 1 — Company Name</label>
+        <input type="text" id="footer_line_1" name="footer_line_1" class="form-input"
+               value="{{ company.footer_line_1 | default('') }}"
+               placeholder="e.g. SHREE VISHWAKARMA INDUSTRIES"
+               style="width:100%;">
+      </div>
+      <div>
+        <label for="footer_line_2" style="display:block; font-weight:600; font-size:0.88rem; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted); margin-bottom:5px;">Line 2 — Address</label>
+        <input type="text" id="footer_line_2" name="footer_line_2" class="form-input"
+               value="{{ company.footer_line_2 | default('') }}"
+               placeholder="e.g. AT.PATI RAMPAR, DIS.RAJKOT, PADDHARI – 360110"
+               style="width:100%;">
+      </div>
+      <div>
+        <label for="footer_line_3" style="display:block; font-weight:600; font-size:0.88rem; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted); margin-bottom:5px;">Line 3 — Phone / Contact</label>
+        <input type="text" id="footer_line_3" name="footer_line_3" class="form-input"
+               value="{{ company.footer_line_3 | default('') }}"
+               placeholder="e.g. MO. 93288 33371"
+               style="width:100%;">
+      </div>
+      <div style="display:flex; gap:0.75rem; align-items:center;">
+        <button type="submit" class="btn btn-primary" id="btn-save-profile">Save Changes</button>
+        <span id="profile-save-msg" style="font-size:0.9rem; color:var(--success); display:none;">✓ Saved successfully</span>
+      </div>
+    </div>
+  </form>
+</div>
+
+<!-- Storage Info Card -->
+<div class="card">
+  <div class="card-header-clean">
+    <h2 class="card-title">Local Storage Directory</h2>
+  </div>
+  <p style="color: var(--text-muted); margin-bottom: 1rem; font-size: 0.95rem;">
+    All timestamped backup ZIP archives are stored directly on this PC at the following location. You can copy this path to paste into Windows File Explorer or copy archives directly to an external USB flash drive:
+  </p>
+  <div style="background-color: #f1f5f9; padding: 14px 18px; border-radius: var(--radius-md); border: 1px solid var(--border-color); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.92rem; color: #1e293b; word-break: break-all; display: flex; justify-content: space-between; align-items: center;">
+    <span id="backup-path-text">{{ backup_dir }}</span>
+    <button type="button" class="btn btn-secondary btn-sm" onclick="copyBackupPath()" title="Copy Path">Copy Path</button>
+  </div>
+
+  <div style="display: flex; gap: 2rem; margin-top: 1.5rem; flex-wrap: wrap;">
+    <div style="background: #f8fafc; padding: 12px 20px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+      <span style="font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase;">Database Size</span>
+      <div style="font-size: 1.25rem; font-weight: 700; color: var(--dark);">{{ db_size_kb }} KB</div>
+    </div>
+    <div style="background: #f8fafc; padding: 12px 20px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+      <span style="font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase;">PDF Copies Stored</span>
+      <div style="font-size: 1.25rem; font-weight: 700; color: var(--dark);">{{ pdf_count }} files</div>
+    </div>
+    <div style="background: #f8fafc; padding: 12px 20px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+      <span style="font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase;">Automatic Backup</span>
+      <div style="font-size: 1.25rem; font-weight: 700; color: var(--success);">Enabled on Exit</div>
+    </div>
+  </div>
+</div>
+
+<!-- Backups History Card -->
+<div class="card">
+  <div class="card-header-clean">
+    <h2 class="card-title">Past Backup Archives</h2>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table" id="backups-table">
+      <thead>
+        <tr>
+          <th style="width: 45%;">Archive Filename</th>
+          <th style="width: 25%;">Creation Date & Time</th>
+          <th style="width: 15%;">File Size</th>
+          <th style="width: 15%; text-align: center;">Action</th>
+        </tr>
+      </thead>
+      <tbody id="backups-tbody">
+        {% for b in backups %}
+        <tr>
+          <td>
+            <strong>{{ b.filename }}</strong>
+          </td>
+          <td>{{ b.created_at }}</td>
+          <td>{{ b.size_kb }} KB</td>
+          <td style="text-align: center;">
+            <a
+              href="/api/backup/download/{{ b.filename }}"
+              class="btn btn-secondary btn-sm"
+              download
+            >
+              Download
+            </a>
+          </td>
+        </tr>
+        {% else %}
+        <tr id="no-backups-row">
+          <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 2.5rem 1rem;">
+            No backups created yet. Click <strong>Backup Now</strong> above to create your first archive.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function saveCompanyProfile(event) {
+    event.preventDefault();
+    const btn = document.getElementById("btn-save-profile");
+    const msg = document.getElementById("profile-save-msg");
+    btn.disabled = true;
+    btn.textContent = "Saving...";
+    msg.style.display = "none";
+
+    const payload = {
+      footer_line_1: document.getElementById("footer_line_1").value,
+      footer_line_2: document.getElementById("footer_line_2").value,
+      footer_line_3: document.getElementById("footer_line_3").value,
+    };
+
+    try {
+      const res = await fetch("/api/company-profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || "Save failed");
+      }
+      msg.style.display = "inline";
+      showToast("Company profile saved!", "success");
+      setTimeout(() => { msg.style.display = "none"; }, 3000);
+    } catch (err) {
+      showToast(err.message, "danger");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Save Changes";
+    }
+  }
+
+  function copyBackupPath() {
+    const text = document.getElementById("backup-path-text").textContent;
+    navigator.clipboard.writeText(text).then(() => {
+      showToast("Backup folder path copied to clipboard!", "success");
+    }).catch(() => {
+      showToast("Failed to copy path.", "warning");
+    });
+  }
+
+  async function triggerManualBackup() {
+    const btn = document.getElementById("btn-backup-now");
+    btn.disabled = true;
+    btn.textContent = "Creating Backup...";
+
+    try {
+      const res = await fetch("/api/backup", { method: "POST" });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || "Backup failed");
+      }
+      const data = await res.json();
+      showToast(data.message, "success");
+      // Reload page to refresh list after 1 sec
+      setTimeout(() => window.location.reload(), 1200);
+    } catch (err) {
+      showToast(err.message, "danger");
+      btn.disabled = false;
+      btn.innerHTML = `
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+        Backup Now
+      `;
+    }
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Invoice {{ invoice.receipt_no }}</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  *, *:before, *:after {
+    box-sizing: border-box;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: "Open Sans", "Helvetica Neue", Arial, sans-serif;
+    color: #3d3b3a;
+    background-color: #ffffff;
+    width: 210mm;
+    height: 297mm;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .invoice-page {
+    width: 210mm;
+    height: 297mm;
+    max-height: 297mm;
+    position: relative;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 1. FIXED TOP BLESSING ROW (Never changes position or size) */
+  .blessing-row {
+    padding: 10mm 12mm 0 12mm;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11pt;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    color: #3d3b3a;
+    text-transform: uppercase;
+    /* Lift only the three blessing labels without changing the logo layout. */
+    transform: translateY(-5mm);
+  }
+
+  .blessing-left { text-align: left; }
+  .blessing-center { text-align: center; }
+  .blessing-right { text-align: right; }
+
+  /* 2. FIXED PROMINENT LOGO — always large, never changes */
+  .logo-section {
+    text-align: center;
+    margin-top: 6mm;
+    margin-bottom: 10mm;
+    flex-shrink: 0;
+    transform: translateY(-5mm);
+  }
+
+  .company-logo {
+    width: 84mm;
+    max-width: 84mm;
+    height: auto;
+    object-fit: contain;
+  }
+
+  /* 3. INNER CONTENT CONTAINER (Fixed 27mm left/right margin matching template) */
+  .inner-content {
+    margin: 0 27mm;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    transform: translateY(-5mm);
+  }
+
+  /* Meta: ISSUED TO & RECEIPT NO / DATE */
+  .meta-grid {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: {{ layout.meta_margin_bottom }};
+    font-size: {{ layout.meta_font_size }};
+    line-height: {{ layout.meta_line_height }};
+    flex-shrink: 0;
+  }
+
+  .issued-to-box {
+    width: 58%;
+  }
+
+  .meta-box {
+    width: 40%;
+    text-align: right;
+  }
+
+  .meta-label {
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    color: #3d3b3a;
+  }
+
+  .meta-row {
+    margin-bottom: {{ layout.meta_row_margin }};
+  }
+
+  .meta-row .val {
+    display: inline-block;
+    min-width: 90px;
+    text-align: right;
+  }
+
+  .receipt-val {
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+
+  .issued-to-content {
+    white-space: pre-line;
+    color: #3d3b3a;
+    font-weight: 500;
+    margin-top: 3px;
+  }
+
+  /* 4. ITEMS TABLE (Exact width 156mm bounded by 27mm margins) */
+  .table-wrapper {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  table.invoice-table {
+    width: 100%;
+    border-collapse: collapse;
+    border-spacing: 0;
+    font-size: {{ layout.table_font_size }};
+  }
+
+  table.invoice-table thead tr {
+    background-color: #e3dcd4 !important;
+  }
+
+  table.invoice-table th {
+    background-color: #e3dcd4 !important;
+    color: #3d3b3a;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    padding: {{ layout.th_padding }};
+    border: none;
+    margin: 0;
+  }
+
+  table.invoice-table td {
+    padding: {{ layout.td_padding }};
+    color: #3d3b3a;
+    border: none;
+    vertical-align: middle;
+  }
+
+  .col-no {
+    text-align: center;
+    width: 8%;
+    font-weight: 700;
+    color: #3d3b3a;
+    padding-left: 10px !important;
+  }
+
+  .col-desc {
+    text-align: left;
+    width: 42%;
+    padding-left: 8px !important;
+  }
+
+  .col-price {
+    text-align: center;
+    width: 18%;
+  }
+
+  .col-qty {
+    text-align: center;
+    width: 14%;
+  }
+
+  .col-total {
+    text-align: right;
+    width: 18%;
+    padding-right: 14px !important;
+  }
+
+  th.col-no {
+    padding-left: 10px !important;
+  }
+
+  th.col-desc {
+    padding-left: 8px !important;
+  }
+
+  th.col-total {
+    padding-right: 14px !important;
+  }
+
+  /* Subtotal & Total rows */
+  .totals-section {
+    margin-top: {{ layout.totals_margin_top }};
+  }
+
+  .subtotal-row {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    font-size: {{ layout.subtotal_font_size }};
+    font-weight: 700;
+    padding: {{ layout.subtotal_padding }};
+    color: #3d3b3a;
+  }
+
+  .subtotal-label {
+    letter-spacing: 0.8px;
+    margin-right: 42px;
+  }
+
+  .subtotal-amount {
+    width: 100px;
+    text-align: right;
+    padding-right: 14px;
+  }
+
+  .courier-note {
+    text-align: right;
+    font-size: 8.5pt;
+    font-style: italic;
+    padding: 0 14px 5px 0;
+    color: #5f5b58;
+  }
+
+  .total-band {
+    background-color: #e3dcd4 !important;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    font-size: {{ layout.total_font_size }};
+    font-weight: 700;
+    padding: {{ layout.total_padding }};
+    color: #3d3b3a;
+  }
+
+  .total-label {
+    letter-spacing: 0.8px;
+    margin-right: 42px;
+  }
+
+  .total-amount {
+    width: 100px;
+    text-align: right;
+    padding-right: 14px;
+  }
+
+  /* 5. DYNAMIC FOOTER AT BOTTOM — only rendered when content exists */
+  .footer-section {
+    text-align: center;
+    color: #3d3b3a;
+    padding-bottom: 12mm;
+    margin-top: auto;
+  }
+
+  .footer-title {
+    font-size: 11.5pt;
+    font-weight: 700;
+    letter-spacing: 1px;
+    margin-bottom: 3px;
+  }
+
+  .footer-line {
+    font-size: 10.5pt;
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: 0.4px;
+  }
+</style>
+</head>
+<body>
+<div class="invoice-page">
+  <!-- 1. Top Blessings Header (FIXED) -->
+  <div class="blessing-row">
+    <div class="blessing-left">JAY VISHWAKARMA</div>
+    <div class="blessing-center">JAY MATAJI</div>
+    <div class="blessing-right">JAY DWARIKADHISH</div>
+  </div>
+
+  <!-- 2. Centered Logo (PERMANENTLY LARGE 84mm matching template) -->
+  <div class="logo-section">
+    <img src="{{ logo_uri }}" class="company-logo" alt="Shree Vishwakarma Industry" />
+  </div>
+
+  <!-- 3. Inner Content with 27mm margins matching template -->
+  <div class="inner-content">
+    <!-- Meta: Issued To & Receipt / Date -->
+    <div class="meta-grid">
+      <div class="issued-to-box">
+        <div class="meta-label">ISSUED TO:</div>
+        <div class="issued-to-content">{{ invoice.issued_to }}</div>
+      </div>
+      <div class="meta-box">
+        <div class="meta-row">
+          <span class="meta-label">RECEIPT NO:</span>
+          <span class="val receipt-val">{{ invoice.receipt_no }}</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-label">DATE:</span>
+          <span class="val">{{ invoice.invoice_date_formatted }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Items Table -->
+    <div class="table-wrapper">
+      <table class="invoice-table">
+        <thead>
+          <tr>
+            <th class="col-no">NO.</th>
+            <th class="col-desc">DESCRIPTION</th>
+            <th class="col-qty">QTY</th>
+            <th class="col-price">UNIT PRICE</th>
+            <th class="col-total">TOTAL</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items %}
+          <tr>
+            <td class="col-no">{{ loop.index }}</td>
+            <td class="col-desc">{{ item.product_name }}</td>
+            <td class="col-qty">{{ item.quantity }}</td>
+            <td class="col-price">{{ item.unit_price_formatted }}</td>
+            <td class="col-total">{{ item.line_total_formatted }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      <!-- Subtotal & Total -->
+      <div class="totals-section">
+        <div class="subtotal-row">
+          <span class="subtotal-label">SUBTOTAL</span>
+          <span class="subtotal-amount">{{ invoice.subtotal_formatted }}</span>
+        </div>
+        {% if invoice.courier_charge > 0 %}
+        <div class="subtotal-row">
+          <span class="subtotal-label">COURIER CHARGES</span>
+          <span class="subtotal-amount">{{ invoice.courier_charge_formatted }}</span>
+        </div>
+        {% if not invoice.courier_collected %}
+        <div class="courier-note">Courier charges of {{ invoice.courier_charge_formatted }} not collected from client</div>
+        {% endif %}
+        {% endif %}
+        <div class="total-band">
+          <span class="total-label">TOTAL</span>
+          <span class="total-amount">{{ invoice.total_formatted }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Dynamic Footer — only shown when at least one line is configured -->
+  {% if company.footer_line_1 or company.footer_line_2 or company.footer_line_3 %}
+  <div class="footer-section">
+    {% if company.footer_line_1 %}<div class="footer-title">{{ company.footer_line_1 }}</div>{% endif %}
+    {% if company.footer_line_2 %}<div class="footer-line">{{ company.footer_line_2 }}</div>{% endif %}
+    {% if company.footer_line_3 %}<div class="footer-line">{{ company.footer_line_3 }}</div>{% endif %}
+  </div>
+  {% endif %}
+</div>
+</body>
+</html>
